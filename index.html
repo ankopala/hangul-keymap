@@ -1,0 +1,2188 @@
+<!DOCTYPE html>
+<!--
+  Hangul Keymap Trainer — 韩语 두벌식 键位指法训练器
+  Copyright (C) 2026 ankopala
+
+  This program is free software: you can redistribute it and/or modify it under
+  the terms of the GNU General Public License as published by the Free Software
+  Foundation, either version 3 of the License, or (at your option) any later
+  version.
+
+  This program is distributed in the hope that it will be useful, but WITHOUT
+  ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+  FOR A PARTICULAR PURPOSE.  See the GNU General Public License for more
+  details.
+
+  You should have received a copy of the GNU General Public License along with
+  this program.  If not, see <https://www.gnu.org/licenses/>.
+-->
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>韩语键位指法训练器 · 두벌식</title>
+<style>
+  :root {
+    --bg: #0d0d0c;
+    --fg: #eceae4;
+    --muted: #8b877f;
+    --panel: #141413;
+    --key-bg: #1c1c1b;
+    --key-border: #2e2e2b;
+    --pending: #35332e;
+    --pending-br: #46443e;
+    --accent: #f4f1e8;      /* 暖白强高亮 */
+    --accent-fg: #12120f;
+    --ring: #d7d2c7;
+    --err: #c0483c;
+    --err-fg: #fff7f5;
+    --radius: 12px;
+    --gap: 8px;
+    color-scheme: dark;
+  }
+  html[data-theme="light"] {
+    --bg: #f6f5f2;
+    --fg: #15140f;
+    --muted: #7d7a72;
+    --panel: #fffefa;
+    --key-bg: #ffffff;
+    --key-border: #dedbd3;
+    --pending: #e0ddd4;
+    --pending-br: #c4c0b6;
+    --accent: #17170f;      /* 近黑强高亮 */
+    --accent-fg: #f6f5f2;
+    --ring: #4a473f;
+    --err: #c04a3d;
+    --err-fg: #fff9f8;
+    color-scheme: light;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--fg);
+    font-family: ui-sans-serif, -apple-system, "Apple SD Gothic Neo",
+                 "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    overflow: hidden;
+    overscroll-behavior: none;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+  .app {
+    height: 100dvh;
+    min-height: 100vh;
+    display: grid;
+    grid-template-rows: auto 40fr 60fr;
+  }
+
+  /* ---------- 顶栏 ---------- */
+  .topbar {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 10px 18px;
+    border-bottom: 1px solid var(--key-border);
+  }
+  .brand { display: flex; align-items: baseline; gap: 10px; margin-right: auto; min-width: 0; }
+  .brand b { font-size: 13px; letter-spacing: .12em; font-weight: 600; text-transform: uppercase; white-space: nowrap; }
+  .brand span { font-size: 11px; color: var(--muted); letter-spacing: .04em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  .seg { display: flex; border: 1px solid var(--key-border); border-radius: 999px; padding: 2px; }
+  .seg button {
+    appearance: none; border: 0; background: transparent; color: var(--muted);
+    font: inherit; font-size: 12px; padding: 5px 14px; border-radius: 999px; cursor: pointer;
+    white-space: nowrap;
+    transition: background-color .15s ease, color .15s ease;
+  }
+  .seg button.on { background: var(--fg); color: var(--bg); }
+  .btn.ghost {
+    appearance: none; border: 1px solid var(--key-border); background: transparent;
+    color: var(--fg); width: 30px; height: 30px; border-radius: 999px; cursor: pointer;
+    font-size: 13px; line-height: 1; display: grid; place-items: center;
+    transition: background-color .15s ease, color .15s ease, border-color .15s ease, opacity .15s ease;
+  }
+  .btn.ghost:hover { background: var(--key-bg); }
+  .btn.ghost.text {
+    width: auto; height: 30px; padding: 0 12px;
+    font-size: 12px; letter-spacing: .06em; display: inline-flex; align-items: center;
+  }
+  .btn.ghost.on { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+  .btn.ghost:disabled { opacity: .34; cursor: default; }
+  .btn.ghost:disabled:hover { background: transparent; }
+
+  /* ---------- 上方：输入区 ---------- */
+  .stage-input {
+    display: flex; flex-direction: column; gap: 12px;
+    padding: 16px 18px 8px;
+    min-height: 0; overflow: auto;
+  }
+  .display {
+    flex: 1 1 auto;
+    min-height: 84px;
+    background: var(--panel);
+    color: var(--fg);            /* textarea 不继承 body 的颜色，必须显式给 */
+    border: 1px solid var(--key-border);
+    border-radius: 14px;
+    padding: 14px 18px;
+    font-size: clamp(22px, 3.4vw, 38px);
+    line-height: 1.45;
+    letter-spacing: .03em;
+    white-space: pre-wrap;
+    word-break: break-word;
+    overflow-y: auto;
+    cursor: default;
+  }
+  .display .composing { border-bottom: 2px solid var(--ring); }
+  .display .syl { cursor: pointer; border-radius: 5px; transition: background-color .12s ease; }
+  .display .syl:hover, .display .syl:active { background: var(--pending); }
+  .display .caret {
+    display: inline-block; width: 2px; height: 1em; margin-left: 1px;
+    background: var(--fg); vertical-align: -0.12em;
+    animation: blink 1.05s steps(1, end) infinite;
+  }
+  .display .placeholder { color: var(--muted); font-size: .55em; letter-spacing: .08em; }
+  .display[hidden] { display: none; }
+  /* 输入法模式：真实文本框，IME 正常工作 */
+  .obs-input {
+    display: block; width: 100%; resize: none;
+    font-family: inherit; outline: none;
+    caret-color: var(--fg);
+    -webkit-appearance: none;
+  }
+  .obs-input[hidden] { display: none; }
+  .obs-input:focus { border-color: var(--ring); }
+  .obs-input::placeholder {
+    color: var(--muted); font-size: .55em; letter-spacing: .08em; opacity: 1;
+  }
+  @keyframes blink { 0%, 55% { opacity: 1; } 56%, 100% { opacity: 0; } }
+
+  /* ---------- 当前音节 → 键位 ---------- */
+  .feedline {
+    display: flex; align-items: center; gap: 10px;
+    font-size: 12px; color: var(--muted);
+    min-height: 17px; letter-spacing: .03em;
+  }
+  .feedline .fl-text {
+    display: flex; align-items: baseline; gap: 9px;
+    min-width: 0; overflow: hidden; white-space: nowrap;
+  }
+  .feedline .lp { color: var(--fg); font-size: 14px; letter-spacing: .14em; }
+  .feedline .tag { opacity: .8; }
+  .feedline .kc {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    color: var(--fg); opacity: .78; letter-spacing: .12em; font-size: 12.5px;
+  }
+  .feedline .sep { opacity: .35; }
+  .btn.mini {
+    margin-left: auto; flex: 0 0 auto;
+    font-size: 11.5px; padding: 4px 10px; border-radius: 7px;
+    color: var(--muted);
+  }
+  .btn.mini:hover { color: var(--fg); }
+
+  /* ---------- 练习面板 ---------- */
+  .practice {
+    display: none; flex-direction: column; gap: 8px;
+    padding: 10px 12px 11px;
+    border: 1px solid var(--key-border); border-radius: 12px;
+    background: var(--panel);
+  }
+  body[data-mode="practice"] .practice { display: flex; }
+  .prow { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .target-input {
+    flex: 1 1 auto; min-width: 0;
+    font: inherit; font-size: 13.5px; color: var(--fg);
+    background: var(--bg); border: 1px solid var(--key-border);
+    border-radius: 8px; padding: 6px 11px;
+  }
+  .target-input:focus { outline: none; border-color: var(--ring); }
+  .btn {
+    appearance: none; font: inherit; font-size: 12px;
+    border: 1px solid var(--key-border); background: var(--bg); color: var(--fg);
+    padding: 6px 12px; border-radius: 8px; cursor: pointer; white-space: nowrap;
+  }
+  .btn:hover { border-color: var(--ring); }
+  .chips {
+    display: flex; gap: 6px; overflow-x: auto; min-width: 0;
+    scrollbar-width: none; -webkit-overflow-scrolling: touch;
+  }
+  .chips::-webkit-scrollbar { display: none; }
+  .chip {
+    appearance: none; font: inherit; font-size: 11.5px; color: var(--muted);
+    background: transparent; border: 1px solid var(--key-border);
+    border-radius: 999px; padding: 4px 10px; cursor: pointer; white-space: nowrap;
+    display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto;
+    user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+    transition: color .15s ease, border-color .15s ease, background-color .15s ease;
+  }
+  .chip:hover { color: var(--fg); border-color: var(--ring); }
+  .chip .chip-x {
+    display: none; font-size: 11px; line-height: 1;
+    opacity: .55; padding: 0 1px;
+  }
+  .chip:hover .chip-x, .chip:focus-visible .chip-x { display: inline-block; }
+  .chip .chip-x:hover { opacity: 1; }
+  .chip.loading { color: var(--fg); border-color: var(--fg); }
+  .chips-empty { font-size: 11.5px; color: var(--muted); opacity: .75; white-space: nowrap; }
+
+  /* 库操作条 */
+  .libbar { gap: 8px; }
+  .libstat {
+    flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .libstat.warn { color: var(--err); }
+  .libacts { display: flex; gap: 6px; margin-left: auto; flex: 0 0 auto; }
+  .btn.mini.danger:hover { color: var(--err); border-color: var(--err); }
+  .btn.mini.confirm { color: var(--err); border-color: var(--err); }
+
+  /* ---------- 练习库管理面板 ---------- */
+  .shelf {
+    position: fixed; inset: 0; z-index: 30;
+    display: flex; align-items: center; justify-content: center;
+    padding: 16px; background: rgba(0, 0, 0, .55);
+  }
+  .shelf[hidden] { display: none; }
+  .shelf-card {
+    width: min(100%, 470px); max-height: min(80dvh, 640px);
+    display: flex; flex-direction: column; gap: 8px;
+    background: var(--panel); border: 1px solid var(--key-border);
+    border-radius: 14px; padding: 12px 13px;
+    box-shadow: 0 18px 56px rgba(0, 0, 0, .38);
+  }
+  .shelf-head { display: flex; align-items: center; gap: 9px; }
+  .shelf-head b { font-size: 13px; letter-spacing: .05em; font-weight: 600; }
+  .shelf-head .stat { margin-left: auto; }
+  .shelf-close {
+    appearance: none; border: 1px solid var(--key-border); background: transparent;
+    color: var(--fg); width: 26px; height: 26px; border-radius: 999px;
+    cursor: pointer; font-size: 13px; line-height: 1; display: grid; place-items: center;
+  }
+  .shelf-close:hover { background: var(--key-bg); }
+  .shelf-list {
+    flex: 1 1 auto; min-height: 90px; overflow-y: auto;
+    border: 1px solid var(--key-border); border-radius: 10px;
+    background: var(--bg);
+  }
+  .srow {
+    display: flex; align-items: center; gap: 6px;
+    padding: 5px 8px; border-bottom: 1px solid var(--key-border);
+  }
+  .srow:last-child { border-bottom: 0; }
+  .srow .sbox { display: flex; align-items: center; flex: 0 0 auto; }
+  .srow input[type="checkbox"] {
+    width: 15px; height: 15px; margin: 0; accent-color: var(--fg); cursor: pointer;
+  }
+  .stext {
+    flex: 1 1 auto; min-width: 0;
+    appearance: none; border: 1px solid transparent; background: transparent;
+    color: var(--fg); font: inherit; font-size: 12.5px;
+    padding: 5px 6px; border-radius: 6px; cursor: pointer;
+    text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .stext:hover { background: var(--pending); }
+  .srow input.sedit {
+    flex: 1 1 auto; min-width: 0; font: inherit; font-size: 12.5px;
+    padding: 4px 7px; border-radius: 6px;
+    border: 1px solid var(--ring); background: var(--panel); color: var(--fg);
+  }
+  .srow input.sedit:focus { outline: none; border-color: var(--fg); }
+  .sacts { display: flex; gap: 2px; flex: 0 0 auto; }
+  .sacts button {
+    appearance: none; border: 1px solid transparent; background: transparent;
+    color: var(--fg); opacity: .45; font: inherit; font-size: 13px; line-height: 1;
+    width: 25px; height: 25px; border-radius: 6px; cursor: pointer;
+    display: grid; place-items: center;
+    transition: opacity .12s ease, border-color .12s ease;
+  }
+  .sacts button:hover:not(:disabled) { opacity: 1; border-color: var(--key-border); }
+  .sacts button:disabled { opacity: .16; cursor: default; }
+  .shelf-empty { padding: 26px 12px; text-align: center; font-size: 12px; color: var(--muted); }
+  .shelf-foot { justify-content: space-between; }
+  .bar {
+    flex: 1 1 auto; min-width: 0; height: 5px; border-radius: 99px;
+    background: var(--pending); overflow: hidden;
+  }
+  .bar-fill { height: 100%; width: 0%; background: var(--fg); transition: width .18s ease; }
+  .stat {
+    flex: 0 0 auto; font-size: 11.5px; color: var(--muted);
+    font-variant-numeric: tabular-nums; white-space: nowrap;
+  }
+  .hint { flex: 1 1 auto; min-width: 0; font-size: 12.5px; color: var(--muted); min-height: 17px; }
+  .hint b { color: var(--fg); font-size: 15px; font-weight: 600; }
+  .hint .k { color: var(--fg); opacity: .72; }
+  .hint.done { color: var(--fg); }
+
+  /* ---------- 下方：键盘 ---------- */
+  .stage-kb {
+    display: flex; align-items: center; justify-content: center;
+    padding: 6px 16px 18px; min-height: 0; min-width: 0;
+  }
+  .kb {
+    width: min(100%, 1120px); height: 100%;
+    display: grid; grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: repeat(4, minmax(0, 1fr));
+    gap: var(--gap);
+  }
+  .kb-row {
+    display: grid; grid-template-columns: repeat(20, minmax(0, 1fr));
+    gap: var(--gap); min-height: 0; min-width: 0;
+  }
+  .key {
+    position: relative;
+    display: flex; align-items: center; justify-content: center;
+    background: var(--key-bg);
+    border: 1px solid var(--key-border);
+    border-radius: var(--radius);
+    user-select: none; -webkit-user-select: none;
+    cursor: pointer; overflow: hidden;
+    transition: background-color 120ms ease, border-color 120ms ease,
+                color 120ms ease, box-shadow 120ms ease, transform 60ms ease;
+  }
+  .key:active { transform: translateY(1px); }
+  .key .kor { font-size: clamp(15px, 2.2vw, 28px); line-height: 1; }
+  .key .kor.small { font-size: clamp(12px, 1.35vw, 19px); letter-spacing: .06em; }
+  .key .lat {
+    position: absolute; right: 8px; bottom: 5px;
+    font-size: 12.5px; line-height: 1; letter-spacing: .06em;
+    opacity: .68; pointer-events: none;
+  }
+  .key .sh {
+    position: absolute; left: 8px; top: 5px;
+    font-size: 13px; line-height: 1; opacity: .66; pointer-events: none;
+  }
+  .key.space .kor.small { opacity: .40; }
+
+  /* 三类高亮：pending（弱）→ target（练习目标）→ flash（强）→ err */
+  .key.pending { background: var(--pending); border-color: var(--pending-br); }
+  .key.target { box-shadow: inset 0 0 0 2px var(--ring); }
+  .key.flash { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+  .key.flash .lat, .key.flash .sh { opacity: .50; }
+  .key.err { background: var(--err); border-color: var(--err); color: var(--err-fg); }
+  .key.err .lat, .key.err .sh { opacity: .75; }
+  .key.held { background: var(--pending); border-color: var(--pending-br); }
+
+  @media (max-width: 720px) {
+    :root { --gap: 5px; --radius: 9px; }
+    .app { grid-template-rows: auto minmax(0, 1fr) auto; }
+    .topbar { padding: 8px 10px; gap: 8px; }
+    .stage-input { padding: 8px 10px 4px; gap: 8px; }
+    .display { flex: 1 1 auto; min-height: 74px; padding: 10px 12px; }
+    .stage-kb { padding: 6px 8px 12px; align-items: flex-end; }
+    .kb { height: auto; }
+    .key { min-height: 54px; }
+    .key .lat { right: 4px; bottom: 3px; font-size: 10px; }
+    .key .sh { left: 4px; top: 3px; font-size: 11px; }
+    .brand span { display: none; }
+    .practice { padding: 8px 9px 9px; gap: 7px; }
+    .feedline { font-size: 11.5px; }
+    .btn.mini { padding: 5px 10px; min-height: 32px; }
+    .chip { padding: 5px 10px; min-height: 30px; }
+    .srow { padding: 7px 8px; }
+    .stext { font-size: 13px; padding: 6px; }
+    .sacts button { width: 30px; height: 30px; font-size: 15px; }
+    .shelf-close { width: 30px; height: 30px; font-size: 15px; }
+    .shelf-card { padding: 11px 11px; }
+  }
+  /* 窄屏：顶栏要塞两个分段控件，先把品牌字让出来 */
+  @media (max-width: 560px) {
+    .brand b { display: none; }
+    .seg button { padding: 5px 11px; }
+  }
+  /* 320–360 这种极窄屏：再收一档，且不许换行 */
+  @media (max-width: 380px) {
+    .topbar { gap: 6px; padding: 8px 9px; }
+    .seg { padding: 1px; }
+    .seg button { padding: 4px 8px; font-size: 11px; }
+    .btn.ghost.text { padding: 0 8px; font-size: 11px; }
+    .btn.ghost { width: 28px; height: 28px; }
+  }
+  @media (max-height: 520px) {
+    .stage-input { padding-top: 8px; }
+    .display { min-height: 56px; padding: 8px 12px; }
+  }
+
+  /* ---------- 提示条（放左下角，避开居中的空格键） ---------- */
+  .toast {
+    position: fixed; left: 18px; bottom: 14px;
+    transform: translateY(8px);
+    max-width: min(80vw, 420px);
+    padding: 9px 15px;
+    background: var(--fg); color: var(--bg);
+    border-radius: 999px;
+    font-size: 12.5px; letter-spacing: .02em;
+    box-shadow: 0 6px 24px rgba(0, 0, 0, .28);
+    opacity: 0; pointer-events: none;
+    transition: opacity .18s ease, transform .18s ease;
+    z-index: 40; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .toast.show { opacity: .96; transform: translateY(0); }
+  @media (max-width: 720px) {
+    .toast { left: 10px; bottom: 10px; max-width: 72vw; font-size: 12px; padding: 8px 13px; }
+  }
+</style>
+</head>
+<body data-mode="free">
+
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <b>Hangul Keymap</b>
+      <span>두벌식 两套式 · 键位指法训练</span>
+    </div>
+    <div class="seg" id="modeSeg">
+      <button data-mode="free" class="on">自由</button>
+      <button data-mode="practice">跟打</button>
+    </div>
+    <div class="seg" id="imSeg">
+      <button data-im="builtin" class="on" title="页面自己把字母拼成音节，不用切输入法（手机可用）">内置</button>
+      <button data-im="ime" title="用你自己的韩语输入法打字，键盘跟着高亮（手机的系统键盘会盖住键位图，建议在电脑上用）">输入法</button>
+    </div>
+    <button class="btn ghost text" id="speakBtn" title="自动朗读">朗读</button>
+    <button class="btn ghost" id="themeBtn" title="切换深浅色">◐</button>
+  </header>
+
+  <section class="stage-input">
+    <div class="display" id="display"></div>
+    <textarea class="display obs-input" id="obsInput" hidden
+              placeholder="切到你的韩语输入法，直接在这里打 · 键盘会跟着亮"
+              spellcheck="false" autocomplete="off" autocapitalize="off"
+              aria-label="输入区（使用你自己的输入法）"></textarea>
+    <div class="feedline" id="feedline">
+      <div class="fl-text" id="flText"></div>
+      <button class="btn mini" id="saveBtn" title="把输入区的文字存进跟打练习库">＋ 存入练习库</button>
+    </div>
+
+    <div class="practice" id="practice">
+      <div class="prow">
+        <input class="target-input" id="target" type="text" value="안녕하세요"
+               spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="练习文本">
+        <button class="btn" id="restart">重新开始</button>
+      </div>
+      <div class="prow">
+        <div class="bar"><div class="bar-fill" id="barFill"></div></div>
+        <div class="stat" id="stat">进度 0/0 · 正确率 —</div>
+      </div>
+      <div class="prow"><div class="hint" id="hint"></div></div>
+      <div class="prow"><div class="chips" id="chips"></div></div>
+      <div class="prow libbar">
+        <span class="stat libstat" id="libStat">共 0 条</span>
+        <div class="libacts">
+          <button class="btn mini" id="shelfBtn" title="打开管理面板：改名、排序、批量删除">管理</button>
+          <button class="btn mini" id="exportBtn" title="把练习库导出成 JSON 文件（可当备份）">导出</button>
+          <button class="btn mini" id="importBtn" title="从 JSON 文件导入（合并去重）">导入</button>
+          <button class="btn mini danger" id="clearBtn" title="清空练习库（需点两次确认）">清空</button>
+        </div>
+      </div>
+      <input type="file" id="importFile" accept=".json,application/json" hidden>
+    </div>
+  </section>
+
+  <section class="stage-kb">
+    <div class="kb" id="kb"></div>
+  </section>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<div class="shelf" id="shelf" hidden>
+  <div class="shelf-card" role="dialog" aria-modal="true" aria-label="管理练习库">
+    <div class="shelf-head">
+      <b>练习库</b>
+      <span class="stat" id="shelfCount">共 0 条</span>
+      <button class="shelf-close" id="shelfClose" title="关闭（Esc）">×</button>
+    </div>
+    <div class="prow">
+      <input class="target-input" id="shelfFilter" type="text" placeholder="筛选（输入片段即可）"
+             spellcheck="false" autocomplete="off" aria-label="筛选练习库">
+      <button class="btn mini" id="shelfAll">全选</button>
+    </div>
+    <div class="shelf-list" id="shelfList"></div>
+    <div class="prow shelf-foot">
+      <span class="stat" id="shelfSel">已选 0 条</span>
+      <div class="libacts">
+        <button class="btn mini danger" id="shelfDel">删除所选</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ============================================================
+   * §4  两벌식 键位数据（唯一正向表，反向表由此生成）
+   * ============================================================ */
+  var KEYMAP = {
+    KeyQ: { base: 'ㅂ', shift: 'ㅃ' }, KeyW: { base: 'ㅈ', shift: 'ㅉ' },
+    KeyE: { base: 'ㄷ', shift: 'ㄸ' }, KeyR: { base: 'ㄱ', shift: 'ㄲ' },
+    KeyT: { base: 'ㅅ', shift: 'ㅆ' }, KeyY: { base: 'ㅛ', shift: null },
+    KeyU: { base: 'ㅕ', shift: null }, KeyI: { base: 'ㅑ', shift: null },
+    KeyO: { base: 'ㅐ', shift: 'ㅒ' }, KeyP: { base: 'ㅔ', shift: 'ㅖ' },
+    KeyA: { base: 'ㅁ', shift: null }, KeyS: { base: 'ㄴ', shift: null },
+    KeyD: { base: 'ㅇ', shift: null }, KeyF: { base: 'ㄹ', shift: null },
+    KeyG: { base: 'ㅎ', shift: null }, KeyH: { base: 'ㅗ', shift: null },
+    KeyJ: { base: 'ㅓ', shift: null }, KeyK: { base: 'ㅏ', shift: null },
+    KeyL: { base: 'ㅣ', shift: null },
+    KeyZ: { base: 'ㅋ', shift: null }, KeyX: { base: 'ㅌ', shift: null },
+    KeyC: { base: 'ㅊ', shift: null }, KeyV: { base: 'ㅍ', shift: null },
+    KeyB: { base: 'ㅠ', shift: null }, KeyN: { base: 'ㅜ', shift: null },
+    KeyM: { base: 'ㅡ', shift: null }
+  };
+
+  /* ============================================================
+   * §5  字母表（码点算术）
+   * ============================================================ */
+  var CHO = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ'.split('');
+  var JUNG = ['ㅏ','ㅐ','ㅑ','ㅒ','ㅓ','ㅔ','ㅕ','ㅖ','ㅗ','ㅘ','ㅙ','ㅚ',
+              'ㅛ','ㅜ','ㅝ','ㅞ','ㅟ','ㅠ','ㅡ','ㅢ','ㅣ'];
+  var JONG = ['','ㄱ','ㄲ','ㄳ','ㄴ','ㄵ','ㄶ','ㄷ','ㄹ','ㄺ','ㄻ','ㄼ','ㄽ',
+              'ㄾ','ㄿ','ㅀ','ㅁ','ㅂ','ㅄ','ㅅ','ㅆ','ㅇ','ㅈ','ㅊ','ㅋ','ㅌ','ㅍ','ㅎ'];
+
+  var HANGUL_BASE = 0xAC00, HANGUL_LAST = 0xD7A3;
+
+  /* ============================================================
+   * §6  复合字母：合并表 / 拆分表
+   * ============================================================ */
+  var JUNG_COMPOUND = {
+    'ㅗㅏ': 'ㅘ', 'ㅗㅐ': 'ㅙ', 'ㅗㅣ': 'ㅚ',
+    'ㅜㅓ': 'ㅝ', 'ㅜㅔ': 'ㅞ', 'ㅜㅣ': 'ㅟ',
+    'ㅡㅣ': 'ㅢ'
+  };
+  var JONG_COMPOUND = {
+    'ㄱㅅ': 'ㄳ', 'ㄴㅈ': 'ㄵ', 'ㄴㅎ': 'ㄶ',
+    'ㄹㄱ': 'ㄺ', 'ㄹㅁ': 'ㄻ', 'ㄹㅂ': 'ㄼ', 'ㄹㅅ': 'ㄽ',
+    'ㄹㅌ': 'ㄾ', 'ㄹㅍ': 'ㄿ', 'ㄹㅎ': 'ㅀ', 'ㅂㅅ': 'ㅄ'
+  };
+  var JUNG_SPLIT = {
+    'ㅘ': ['ㅗ','ㅏ'], 'ㅙ': ['ㅗ','ㅐ'], 'ㅚ': ['ㅗ','ㅣ'],
+    'ㅝ': ['ㅜ','ㅓ'], 'ㅞ': ['ㅜ','ㅔ'], 'ㅟ': ['ㅜ','ㅣ'],
+    'ㅢ': ['ㅡ','ㅣ']
+  };
+  var JONG_SPLIT = {
+    'ㄳ': ['ㄱ','ㅅ'], 'ㄵ': ['ㄴ','ㅈ'], 'ㄶ': ['ㄴ','ㅎ'],
+    'ㄺ': ['ㄹ','ㄱ'], 'ㄻ': ['ㄹ','ㅁ'], 'ㄼ': ['ㄹ','ㅂ'], 'ㄽ': ['ㄹ','ㅅ'],
+    'ㄾ': ['ㄹ','ㅌ'], 'ㄿ': ['ㄹ','ㅍ'], 'ㅀ': ['ㄹ','ㅎ'], 'ㅄ': ['ㅂ','ㅅ']
+  };
+  /* 拆出来的前半段若仍是合法终声，则单独查表即可命中，无需额外处理 */
+
+  var JUNG_SET = new Set(JUNG);
+  var CHO_SET = new Set(CHO);
+  var JONG_SET = new Set(JONG.filter(function (x) { return x !== ''; }));
+
+  /* 反向映射：字母 -> { code, shift }（由 KEYMAP 生成，禁止手写第二份） */
+  var REV = (function () {
+    var m = new Map();
+    Object.keys(KEYMAP).forEach(function (code) {
+      var v = KEYMAP[code];
+      m.set(v.base, { code: code, shift: false });
+      if (v.shift) m.set(v.shift, { code: code, shift: true });
+    });
+    return m;
+  })();
+
+  /* ============================================================
+   * 码点：三槽 -> 文本 / 文本 -> 字母序列
+   * ============================================================ */
+  function slotsToText(cho, jung, jong) {
+    if (!cho && !jung) return '';
+    if (!jung) return cho || '';
+    var ci = CHO.indexOf(cho || 'ㅇ');
+    var ji = JUNG.indexOf(jung);
+    var ti = jong ? JONG.indexOf(jong) : 0;
+    if (ci < 0 || ji < 0 || ti < 0) return (cho || '') + jung + (jong || '');
+    return String.fromCharCode(HANGUL_BASE + (ci * 21 + ji) * 28 + ti);
+  }
+
+  function decompose(str) {
+    var out = [];
+    for (var i = 0; i < str.length; i++) {
+      var ch = str[i];
+      var cp = ch.codePointAt(0);
+      if (cp >= HANGUL_BASE && cp <= HANGUL_LAST) {
+        var n = cp - HANGUL_BASE;
+        var ti = n % 28;
+        var ji = Math.floor(n / 28) % 21;
+        var ci = Math.floor(n / 588);
+        out.push(CHO[ci]);
+        out.push.apply(out, JUNG_SPLIT[JUNG[ji]] || [JUNG[ji]]);
+        if (ti) out.push.apply(out, JONG_SPLIT[JONG[ti]] || [JONG[ti]]);
+      } else {
+        out.push(ch);
+      }
+    }
+    return out;
+  }
+
+  /* 文本 -> 键序列 [{code, shift}]；空格映射 Space，其它字面量返回 null 占位 */
+  function toKeys(str) {
+    return decompose(str).map(function (letter) {
+      if (letter === ' ') return { code: 'Space', shift: false, letter: ' ' };
+      var hit = REV.get(letter);
+      if (!hit) return null;
+      return { code: hit.code, shift: hit.shift, letter: letter };
+    }).filter(Boolean);
+  }
+
+  /* ============================================================
+   * §7  组合状态机
+   *   cur  = 当前音节已按的字母（用于回退时重组）
+   *   codes = 当前音节已按的物理键（用于弱高亮）
+   * ============================================================ */
+  function Composer() {
+    this.committed = '';
+    this.cho = null;
+    this.jung = null;
+    this.jong = null;
+    this.cur = [];
+    this.codes = [];
+  }
+
+  Composer.prototype.reset = function () {
+    this.cho = this.jung = this.jong = null;
+    this.cur = [];
+    this.codes = [];
+  };
+
+  Composer.prototype.current = function () {
+    return slotsToText(this.cho, this.jung, this.jong);
+  };
+
+  Composer.prototype.text = function () {
+    return this.committed + this.current();
+  };
+
+  Composer.prototype.clear = function () {
+    this.committed = '';
+    this.reset();
+  };
+
+  Composer.prototype.flush = function () {
+    if (this.cho || this.jung) this.committed += this.current();
+    this.reset();
+  };
+
+  Composer.prototype.commitLiteral = function (s) {
+    this.flush();
+    this.committed += s;
+  };
+
+  Composer.prototype.feed = function (letter, code) {
+    if (JUNG_SET.has(letter)) this._vowel(letter);
+    else if (CHO_SET.has(letter)) this._consonant(letter);
+    else { this.commitLiteral(letter); return; }
+    if (code) this.codes.push(code);
+  };
+
+  Composer.prototype._consonant = function (L) {
+    if (this.jung) {
+      if (!this.jong && JONG_SET.has(L)) {
+        this.jong = L;                                   // 合法终声
+      } else if (this.jong && JONG_COMPOUND[this.jong + L]) {
+        this.jong = JONG_COMPOUND[this.jong + L];        // 双终声
+      } else {
+        this.flush();                                    // 音节结束，L 作新初声
+        this.cho = L;
+      }
+    } else if (!this.cho) {
+      this.cho = L;
+    } else {
+      this.flush();                                      // 不做 ㄱ+ㄱ→ㄲ 自动合并
+      this.cho = L;
+    }
+    this.cur.push(L);
+  };
+
+  Composer.prototype._vowel = function (L) {
+    if (this.jung) {
+      if (!this.jong) {
+        var merged = JUNG_COMPOUND[this.jung + L];
+        if (merged) { this.jung = merged; this.cur.push(L); return; }
+        this.flush();
+        this.cho = 'ㅇ'; this.jung = L; this.cur.push('ㅇ', L);
+        return;
+      }
+      /* 终声让位：간 + ㅏ -> 가나（复合终声只让出最后一个字母） */
+      var parts = JONG_SPLIT[this.jong] || [this.jong];
+      var move = parts[parts.length - 1];
+      var rest = parts.slice(0, -1).join('');
+      this.jong = rest || null;
+      this.flush();
+      this.cho = move; this.jung = L;
+      this.cur.push(move, L);
+      return;
+    }
+    if (this.cho) {
+      this.jung = L; this.cur.push(L);
+    } else {
+      this.cho = 'ㅇ'; this.jung = L; this.cur.push('ㅇ', L);
+    }
+  };
+
+  /* 逐字母回退：弹出后按剩余字母重组（此处不会再触发 flush） */
+  Composer.prototype.backspace = function () {
+    if (this.cur.length) {
+      this.cur.pop();
+      if (this.codes.length) this.codes.pop();
+      this._rehydrate();
+      return true;
+    }
+    if (this.committed.length) {
+      var arr = Array.from(this.committed);
+      arr.pop();
+      this.committed = arr.join('');
+      return true;
+    }
+    return false;
+  };
+
+  Composer.prototype._rehydrate = function () {
+    var letters = this.cur.slice();
+    this.cho = this.jung = this.jong = null;
+    for (var i = 0; i < letters.length; i++) {
+      var L = letters[i];
+      if (JUNG_SET.has(L)) {
+        if (this.jung) {
+          var m = JUNG_COMPOUND[this.jung + L];
+          if (m) this.jung = m;
+        } else if (this.cho) {
+          this.jung = L;
+        } else {
+          this.cho = 'ㅇ'; this.jung = L;
+        }
+      } else {
+        if (this.jung) {
+          if (!this.jong && JONG_SET.has(L)) this.jong = L;
+          else if (this.jong && JONG_COMPOUND[this.jong + L]) this.jong = JONG_COMPOUND[this.jong + L];
+        } else if (!this.cho) {
+          this.cho = L;
+        }
+      }
+    }
+  };
+
+  /* ============================================================
+   * §11  自测（控制台 HKT.test() 可重跑）
+   * ============================================================ */
+  function selfTest() {
+    var rows = [], pass = 0;
+
+    function run(letters) {
+      var c = new Composer();
+      letters.forEach(function (l) { c.feed(l); });
+      return c.text();
+    }
+    function T(name, actual, expected) {
+      var ok = JSON.stringify(actual) === JSON.stringify(expected);
+      if (ok) pass++;
+      rows.push({ ok: ok, name: name, actual: actual, expected: expected });
+      return ok;
+    }
+
+    T('gks -> 한', run(['ㅎ','ㅏ','ㄴ']), '한');
+    T('rkqt -> 값', run(['ㄱ','ㅏ','ㅂ','ㅅ']), '값');
+    T('dhk -> 와', run(['ㅇ','ㅗ','ㅏ']), '와');
+    T('dksw -> 앉', run(['ㅇ','ㅏ','ㄴ','ㅈ']), '앉');
+    T('dlfr -> 읽', run(['ㅇ','ㅣ','ㄹ','ㄱ']), '읽');
+    T('qnpfr -> 뷁', run(['ㅂ','ㅜ','ㅔ','ㄹ','ㄱ']), '뷁');
+    T('gks+k -> 하나', run(['ㅎ','ㅏ','ㄴ','ㅏ']), '하나');
+    T('shift+t+k -> 싸', run(['ㅆ','ㅏ']), '싸');
+    T('shift+q+r -> 까', run(['ㄲ','ㅏ']), '까');
+
+    var c1 = new Composer();
+    ['ㅎ','ㅏ','ㄴ'].forEach(function (l) { c1.feed(l); });
+    T('gks 前置', c1.text(), '한');
+    c1.backspace();
+    T('gks + Backspace -> 하', c1.text(), '하');
+    c1.backspace();
+    T('再 Backspace -> ㅎ', c1.text(), 'ㅎ');
+    c1.backspace();
+    T('清空输入区', c1.text(), '');
+
+    var c3 = new Composer();
+    ['ㄷ','ㅏ','ㄴ'].forEach(function (l) { c3.feed(l); });
+    T('dks 前两步 -> 단', c3.text(), '단');
+    c3.feed('ㅏ');                       // 终声 ㄴ 让位：단 + ㅏ -> 다나
+    T('단 + ㅏ -> 다나', c3.text(), '다나');
+
+    var c4 = new Composer();
+    ['ㄷ','ㅏ','ㄹ','ㄱ','ㅏ'].forEach(function (l) { c4.feed(l); });   // 닭 + ㅏ
+    T('닭 复合终声让位 -> 달가', c4.text(), '달가');
+
+    var c2 = new Composer();
+    ['ㅎ','ㅏ','ㄴ'].forEach(function (l) { c2.feed(l); });
+    c2.commitLiteral(' ');
+    T('space -> flush + 空格', c2.text(), '한 ');
+
+    T('韩 -> KeyG,KeyK,KeyS',
+      toKeys('한').map(function (k) { return k.code; }),
+      ['KeyG','KeyK','KeyS']);
+    T('값 -> KeyR,KeyK,KeyQ,KeyT',
+      toKeys('값').map(function (k) { return k.code; }),
+      ['KeyR','KeyK','KeyQ','KeyT']);
+    T('뷁 -> KeyQ,KeyN,KeyP,KeyF,KeyR',
+      toKeys('뷁').map(function (k) { return k.code; }),
+      ['KeyQ','KeyN','KeyP','KeyF','KeyR']);
+    T('rho -> 괘 (ㅗㅐ)', run(['ㄱ','ㅗ','ㅐ']), '괘');
+    T('snp -> 눼 (ㅜㅔ)', run(['ㄴ','ㅜ','ㅔ']), '눼');
+    T('dml -> 의 (ㅡㅣ)', run(['ㅇ','ㅡ','ㅣ']), '의');
+    T('ekfr -> 닭 (ㄺ)', run(['ㄷ','ㅏ','ㄹ','ㄱ']), '닭');
+    function seq(str) {
+      return toKeys(str).map(function (k) {
+        var name = k.code === 'Space' ? 'space' : k.code.slice(3).toLowerCase();
+        return (k.shift ? 'S+' : '') + name;
+      }).join(' ');
+    }
+    T('안녕하세요 键序列', seq('안녕하세요'), 'd k s s u d g k t p d y');
+    T('값이 비싸요 键序列', seq('값이 비싸요'), 'r k q t d l space q l S+t k d y');
+    T('읽었습니다 键序列', seq('읽었습니다'), 'd l f r d j S+t t m q s l e k');
+
+    /* 码点算术交叉校验：U+BDC1 = 뷁 */
+    T('뷁 码点', run(['ㅂ','ㅜ','ㅔ','ㄹ','ㄱ']).charCodeAt(0).toString(16).toUpperCase(), 'BDC1');
+
+    var failed = rows.filter(function (r) { return !r.ok; });
+    if (failed.length) console.error('[HKT] 自测失败 ' + failed.length + ' / ' + rows.length, failed);
+    else console.log('%c[HKT] 自测通过 ' + pass + '/' + rows.length, 'color:#4caf50');
+    return { pass: pass, total: rows.length, rows: rows };
+  }
+
+  var API = {
+    KEYMAP: KEYMAP, Composer: Composer, decompose: decompose, toKeys: toKeys,
+    slotsToText: slotsToText, test: selfTest
+  };
+  if (typeof window !== 'undefined') window.HKT = API;
+
+  /* 无 DOM 环境（node 自测）到此为止 */
+  if (typeof document === 'undefined' || !document.getElementById) return;
+
+  /* ============================================================
+   * 以下全部是 DOM 层
+   * ============================================================ */
+  var composer = new Composer();
+  var keyEls = new Map();
+  var flashTimers = new Map();
+  var mode = 'free';
+  var inputMode = 'builtin';   // 'builtin' 页面自己拼音节 | 'ime' 用用户自己的输入法，页面只跟着亮
+  var typed = [];              // 练习模式已按的键（流）
+  var targetKeys = [];         // 目标文本的键序列
+  var score = { correct: 0, errors: 0 };
+  var stickyShift = false;
+  var ui = {};
+
+  var ROW1 = ['KeyQ','KeyW','KeyE','KeyR','KeyT','KeyY','KeyU','KeyI','KeyO','KeyP'];
+  var ROW2 = ['KeyA','KeyS','KeyD','KeyF','KeyG','KeyH','KeyJ','KeyK','KeyL'];
+  var ROW3 = ['Shift','KeyZ','KeyX','KeyC','KeyV','KeyB','KeyN','KeyM','Backspace'];
+
+  function makeKey(code) {
+    var el = document.createElement('div');
+    el.className = 'key';
+
+    if (code === 'Shift') {
+      el.dataset.code = 'ShiftLeft';
+      el.innerHTML = '<span class="kor small">Shift</span>';
+      el.style.gridColumn = 'span 3';
+      keyEls.set('ShiftLeft', el);
+      keyEls.set('ShiftRight', el);
+      return el;
+    }
+    if (code === 'Backspace') {
+      el.dataset.code = 'Backspace';
+      el.innerHTML = '<span class="kor small">⌫</span>';
+      el.style.gridColumn = 'span 3';
+      keyEls.set('Backspace', el);
+      return el;
+    }
+    if (code === 'Space') {
+      el.className = 'key space';
+      el.dataset.code = 'Space';
+      el.innerHTML = '<span class="kor small">space</span>';
+      el.style.gridColumn = '7 / span 8';
+      keyEls.set('Space', el);
+      return el;
+    }
+
+    var info = KEYMAP[code];
+    el.dataset.code = code;
+    el.style.gridColumn = 'span 2';
+    el.innerHTML =
+      (info.shift ? '<span class="sh">' + info.shift + '</span>' : '') +
+      '<span class="kor">' + info.base + '</span>' +
+      '<span class="lat">' + code.slice(3) + '</span>';
+    keyEls.set(code, el);
+    return el;
+  }
+
+  function buildKeyboard() {
+    var kb = ui.kb;
+    kb.innerHTML = '';
+    var rows = [ROW1, ROW2, ROW3, ['Space']];
+    rows.forEach(function (list, idx) {
+      var row = document.createElement('div');
+      row.className = 'kb-row';
+      list.forEach(function (code, i) {
+        var el = makeKey(code);
+        if (idx === 1 && i === 0) el.style.gridColumn = '2 / span 2';
+        row.appendChild(el);
+      });
+      kb.appendChild(row);
+    });
+  }
+
+  /* ============================================================
+   * 发音：浏览器内置 speechSynthesis（零依赖、离线、无音频文件）
+   *   - 音节提交（flush）时自动朗读该音节
+   *   - 点输入区任意音节可单独重听（不受自动朗读开关影响）
+   *   - 找不到 ko 语音就什么都不做，不假装有声音
+   * ============================================================ */
+  var TTS = {
+    supported: typeof window !== 'undefined' &&
+      !!window.speechSynthesis && typeof window.SpeechSynthesisUtterance === 'function',
+    auto: true,
+    voice: null,
+    inflight: 0
+  };
+
+  function pickKoVoice() {
+    if (!TTS.supported) return null;
+    var list = window.speechSynthesis.getVoices() || [];
+    var ko = list.filter(function (v) { return /^ko/i.test(v.lang || ''); });
+    if (!ko.length) return null;
+    var local = ko.filter(function (v) { return v.localService; });
+    var pool = local.length ? local : ko;
+    var pref = ['Yuna', 'Sora', 'Google'];
+    for (var i = 0; i < pref.length; i++) {
+      for (var j = 0; j < pool.length; j++) {
+        if ((pool[j].name || '').indexOf(pref[i]) >= 0) return pool[j];
+      }
+    }
+    return pool[0];
+  }
+
+  function speakOne(text) {
+    if (!TTS.supported || !text) return;
+    if (!TTS.voice) TTS.voice = pickKoVoice();
+    if (!TTS.voice) return;                       // 没有韩语语音：保持安静
+
+    /* 语音永远不能拖垮打字：整段包 try/catch */
+    try {
+      var synth = window.speechSynthesis;
+      var u = new window.SpeechSynthesisUtterance(text);
+      u.lang = (TTS.voice && TTS.voice.lang) || 'ko-KR';
+      u.rate = 0.95;
+      u.pitch = 1;
+      u.volume = 1;
+      try { u.voice = TTS.voice; } catch (err) { /* 只认原生 voice 对象的环境：退化为按 lang 选声 */ }
+
+      TTS.inflight++;
+      u.onend = u.onerror = function () {
+        TTS.inflight = Math.max(0, TTS.inflight - 1);
+      };
+
+      if (TTS.inflight > 2) {                     // 打字太快：丢掉积压，只读最新的
+        try { synth.cancel(); } catch (err) {}
+        TTS.inflight = 1;
+        setTimeout(function () {
+          try { synth.speak(u); } catch (err) {}
+        }, 30);
+      } else {
+        synth.speak(u);
+      }
+    } catch (err) { /* 静默失败，不影响输入与渲染 */ }
+  }
+
+  /* 只朗读完整音节（U+AC00–U+D7A3）；单个字母、空格、标点不发声音 */
+  function speakSyllables(text) {
+    var runs = String(text).match(/[\uAC00-\uD7A3]+/g);
+    if (!runs) return;
+    for (var i = 0; i < runs.length; i++) speakOne(runs[i]);
+  }
+
+  function speakAuto(text) {
+    if (!TTS.auto) return;
+    speakSyllables(text);
+  }
+
+  function refreshSpeechUI() {
+    if (!ui.speakBtn) return;
+    var ok = TTS.supported && !!TTS.voice;
+    ui.speakBtn.classList.toggle('on', ok && TTS.auto);
+    ui.speakBtn.disabled = !ok;
+    ui.speakBtn.title = !TTS.supported ? '当前浏览器不支持语音合成'
+      : !TTS.voice ? '系统里没有韩语语音，无法朗读'
+      : TTS.auto ? '自动朗读已开 · 点击关闭' : '自动朗读已关 · 点击仍可单独听音节';
+  }
+
+  /* feed 包装：音节被 flush 时才朗读（此前只是组合中的草稿） */
+  function feedLetter(letter, code) {
+    var before = composer.committed.length;
+    composer.feed(letter, code);
+    speakAuto(composer.committed.slice(before));
+  }
+
+  function commitText(text) {
+    var before = composer.committed.length;
+    composer.commitLiteral(text);
+    speakAuto(composer.committed.slice(before));
+  }
+
+  /* ---------- 渲染 ---------- */
+  var SYL_RE = /[\uAC00-\uD7A3]/;
+  var JAMO_RE = /[\u3131-\u318E]/;
+
+  /* 输入法模式：从文本框“最后一个字符”反推它由哪些键组成 */
+  function observeUnits() {
+    var v = ui.obsInput ? ui.obsInput.value : '';
+    if (!v) return [];
+    var ch = Array.from(v).pop();
+    if (SYL_RE.test(ch)) return decompose(ch);
+    if (JAMO_RE.test(ch)) return [ch];
+    return [];
+  }
+
+  function observeCodes() {
+    var out = [];
+    observeUnits().forEach(function (l) {
+      var hit = REV.get(l);
+      if (hit) out.push(hit.code);
+    });
+    return out;
+  }
+
+  function renderDisplay() {
+    if (inputMode === 'ime') return;      // 输入法模式下这块由文本框自己显示
+    var d = ui.display;
+    var committed = composer.committed;
+    var composing = composer.current();
+    if (!committed && !composing) {
+      d.innerHTML = mode === 'practice'
+        ? '<span class="placeholder">照上方目标逐字打 · 下一个键会在键盘上亮起来</span>'
+        : '<span class="placeholder">点击键盘开始输入 · 试试按 G K S 打出 한</span>';
+      return;
+    }
+    d.innerHTML = '';
+    if (committed) {
+      /* 每个音节一个 span：点一下可以重听发音 */
+      var chars = Array.from(committed);
+      var lit = '';
+      for (var i = 0; i < chars.length; i++) {
+        var ch = chars[i];
+        if (SYL_RE.test(ch)) {
+          if (lit) { d.appendChild(sylSpan(lit, false)); lit = ''; }
+          d.appendChild(sylSpan(ch, true));
+        } else {
+          lit += ch;
+        }
+      }
+      if (lit) d.appendChild(sylSpan(lit, false));
+    }
+    if (composing) {
+      var s2 = document.createElement('span');
+      s2.className = 'composing';
+      s2.textContent = composing;
+      d.appendChild(s2);
+    }
+    var caret = document.createElement('span');
+    caret.className = 'caret';
+    d.appendChild(caret);
+    d.scrollTop = d.scrollHeight;
+  }
+
+  function sylSpan(text, clickable) {
+    var s = document.createElement('span');
+    if (clickable) {
+      s.className = 'syl';
+      s.dataset.syl = text;
+      s.title = '点击朗读';
+      s.setAttribute('role', 'button');
+    } else {
+      s.className = 'committed';
+    }
+    s.textContent = text;
+    return s;
+  }
+
+  /* 当前音节的字母 → 键位（自由模式下替代练习提示，顺带填满留白） */
+  function renderFeedline() {
+    var hasText = inputMode === 'ime'
+      ? !!ui.obsInput.value.trim()
+      : !!composer.text().trim();
+    if (ui.saveBtn) {
+      ui.saveBtn.style.display = (mode === 'practice' || !hasText) ? 'none' : '';
+    }
+    if (mode === 'practice') { ui.feedline.style.display = 'none'; return; }
+    ui.feedline.style.display = '';
+
+    var letters = inputMode === 'ime' ? observeUnits() : composer.cur;
+    if (!letters.length) {
+      ui.flText.innerHTML = '<span class="tag">自由练习</span>' +
+        '<span>Shift 层：ㅃ ㅉ ㄸ ㄲ ㅆ · ㅒ ㅖ</span>';
+      return;
+    }
+    var keys = letters.map(function (l) {
+      var hit = REV.get(l);
+      return hit ? (hit.shift ? 'S+' : '') + hit.code.slice(3) : '';
+    }).join(' ');
+    ui.flText.innerHTML =
+      '<span class="tag">' + (inputMode === 'ime' ? '上一个字' : '当前音节') + '</span>' +
+      '<span class="lp">' + letters.join(' ') + '</span>' +
+      '<span class="sep">→</span>' +
+      '<span class="kc">' + keys + '</span>';
+  }
+
+  function clearClass(cls) {
+    keyEls.forEach(function (el) { el.classList.remove(cls); });
+  }
+
+  function markClass(code, cls) {
+    var el = keyEls.get(code);
+    if (el) el.classList.add(cls);
+  }
+
+  /* 练习进度 = 已按键序列与目标序列的最长公共前缀 */
+  function lcp() {
+    var i = 0;
+    while (i < typed.length && i < targetKeys.length &&
+           typed[i].code === targetKeys[i].code &&
+           !!typed[i].shift === !!targetKeys[i].shift) i++;
+    return i;
+  }
+
+  function nextKey() {
+    var p = lcp();
+    if (p < typed.length) return { off: true };          // 已偏离，需回退
+    return targetKeys[p] || null;
+  }
+
+  function renderHUD() {
+    if (mode !== 'practice') return;
+    var p = lcp();
+    var total = targetKeys.length;
+    ui.barFill.style.width = (total ? (p / total) * 100 : 0) + '%';
+    var presses = score.correct + score.errors;
+    var acc = presses ? Math.round((score.correct / presses) * 100) + '%' : '—';
+    ui.stat.textContent = '进度 ' + p + '/' + total + ' · 正确率 ' + acc;
+
+    var nk = nextKey();
+    ui.hint.classList.remove('done');
+    if (total && p >= total) {
+      ui.hint.classList.add('done');
+      ui.hint.innerHTML = '✓ 完成 ' + total + ' 键' +
+        (score.errors ? ' · 错误 ' + score.errors : ' · 全对');
+      return;
+    }
+    if (!total) { ui.hint.textContent = '在上方输入韩语文本，或选一个预设'; return; }
+    if (nk && nk.off) {
+      ui.hint.innerHTML = '已偏离目标 · 按 <span class="k">⌫</span> 退回';
+      return;
+    }
+    if (!nk) { ui.hint.textContent = ''; return; }
+    var latin = nk.code === 'Space' ? 'Space' : nk.code.slice(3);
+    ui.hint.innerHTML = '下一个：<b>' + nk.letter + '</b> ' +
+      '<span class="k">' + (nk.shift ? 'Shift + ' : '') + latin + '</span>';
+  }
+
+  function renderHighlights() {
+    keyEls.forEach(function (el) { el.classList.remove('pending', 'target'); });
+
+    // 弱高亮：内置模式=当前音节已按的键；输入法模式=最后一个字涉及的键
+    var codes = inputMode === 'ime' ? observeCodes() : composer.codes;
+    codes.forEach(function (code) { markClass(code, 'pending'); });
+
+    if (mode === 'practice' && targetKeys.length) {
+      var nk = nextKey();
+      if (nk && nk.code) {
+        markClass(nk.code, 'target');
+        if (nk.shift) markClass('ShiftLeft', 'target');
+      }
+    }
+  }
+
+  function render() {
+    renderDisplay();
+    renderHighlights();
+    renderFeedline();
+    renderHUD();
+  }
+
+  function flash(code, cls) {
+    var el = keyEls.get(code);
+    if (!el) return;
+    el.classList.remove('flash', 'err');
+    void el.offsetWidth;                 // 强制重排，让动画可重入
+    el.classList.add(cls);
+    clearTimeout(flashTimers.get(code));
+    flashTimers.set(code, setTimeout(function () {
+      el.classList.remove('flash', 'err');
+    }, cls === 'err' ? 340 : 150));
+  }
+
+  /* ---------- 统一 dispatch（物理键 / 虚拟键共用） ---------- */
+  /* 练习记账：只比较物理键（code + shift），与文字是否由页面生成无关 */
+  function practiceTick(code, shift) {
+    if (mode !== 'practice' || !targetKeys.length) return null;
+    var want = targetKeys[typed.length];
+    var hit = !!want && want.code === code && !!want.shift === !!shift;
+    if (hit) score.correct++; else score.errors++;
+    typed.push({ code: code, shift: !!shift });
+    return { hit: hit, want: want || null };
+  }
+
+  /* 输入法模式下的“模拟一次按键”：虚拟键盘也用这条路径，保证两套入口行为一致 */
+  function observeTap(code, shift) {
+    onObserveKeyDown({
+      code: code, shiftKey: !!shift, metaKey: false, ctrlKey: false, altKey: false
+    });
+  }
+
+  function pressKey(code, shift) {
+    if (inputMode === 'ime') { observeTap(code, shift); return; }
+    var info = KEYMAP[code];
+    if (!info) return;
+    var letter = shift ? info.shift : info.base;
+    if (!letter) return;                 // 其余 Shift 组合：无效键
+
+    var tick = practiceTick(code, shift);
+    if (tick) {
+      flash(code, tick.hit ? 'flash' : 'err');
+      if (!tick.hit && tick.want) flash(tick.want.code, 'err');
+    } else {
+      flash(code, 'flash');
+    }
+
+    feedLetter(letter, code);
+    render();
+  }
+
+  function pressSpace() {
+    if (inputMode === 'ime') { observeTap('Space', false); return; }
+    var tick = practiceTick('Space', false);
+    if (tick) {
+      flash('Space', tick.hit ? 'flash' : 'err');
+    } else {
+      flash('Space', 'flash');
+    }
+    commitText(' ');
+    render();
+  }
+
+  function pressBackspace() {
+    if (inputMode === 'ime') { observeTap('Backspace', false); return; }
+    if (mode === 'practice' && typed.length) typed.pop();
+    composer.backspace();
+    flash('Backspace', 'flash');
+    render();
+  }
+
+  function pressEnter() {
+    commitText('\n');
+    render();
+  }
+
+  /* ---------- 物理键盘 ---------- */
+  var PUNCT = {
+    Comma: ',', Period: '.', Slash: '/', Semicolon: ';', Quote: "'",
+    BracketLeft: '[', BracketRight: ']', Minus: '-', Equal: '=',
+    Backquote: '`', Backslash: '\\',
+    Digit1: '1', Digit2: '2', Digit3: '3', Digit4: '4', Digit5: '5',
+    Digit6: '6', Digit7: '7', Digit8: '8', Digit9: '9', Digit0: '0'
+  };
+  var PUNCT_SHIFT = {
+    Comma: '<', Period: '>', Slash: '?', Semicolon: ':', Quote: '"',
+    BracketLeft: '{', BracketRight: '}', Minus: '_', Equal: '+',
+    Backquote: '~', Backslash: '|',
+    Digit1: '!', Digit2: '@', Digit3: '#', Digit4: '$', Digit5: '%',
+    Digit6: '^', Digit7: '&', Digit8: '*', Digit9: '(', Digit0: ')'
+  };
+
+  function inEditable(e) {
+    var t = e.target;
+    return !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)
+      && !t.readOnly;
+  }
+
+  function onKeyDown(e) {
+    /* 刻意不检查 e.isComposing / keyCode===229：
+       开着韩语 IME 时这两个条件恒成立，一旦提前 return 工具就完全失效。
+       这里只用 e.code 认键，并且对所有已识别的键 preventDefault，
+       系统 IME 抢不到输入，所以组合态事件也可以安全处理。 */
+    if (inEditable(e)) return;                        // 目标文本框 / 输入法文本框允许正常输入
+    if (inputMode === 'ime') { onObserveKeyDown(e); return; }   // 输入法模式：只看不写
+    if (shelfOpen) {                                  // 面板打开时，键盘事件归它自己
+      if (e.key === 'Escape') closeShelf();
+      return;
+    }
+    if (e.metaKey || e.ctrlKey || e.altKey) return;   // 放行浏览器/系统快捷键
+
+    var code = e.code;
+
+    if (code === 'ShiftLeft' || code === 'ShiftRight') {
+      markClass('ShiftLeft', 'held');
+      flash('ShiftLeft', 'flash');
+      return;
+    }
+    if (code === 'Space') {
+      e.preventDefault();
+      if (e.repeat) return;
+      pressSpace();
+      return;
+    }
+    if (code === 'Backspace') {
+      e.preventDefault();
+      if (e.repeat) return;
+      pressBackspace();
+      return;
+    }
+    if (code === 'Enter') {
+      e.preventDefault();
+      if (e.repeat) return;
+      pressEnter();
+      return;
+    }
+    if (KEYMAP[code]) {
+      e.preventDefault();
+      if (e.repeat) return;
+      pressKey(code, e.shiftKey);
+      return;
+    }
+    if (PUNCT[code]) {
+      e.preventDefault();
+      if (e.repeat) return;
+      var ch = e.shiftKey ? PUNCT_SHIFT[code] : PUNCT[code];
+      commitText(ch);
+      render();
+    }
+  }
+
+  function onKeyUp(e) {
+    if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
+      keyEls.forEach(function (el) {
+        if (!el.classList.contains('flash')) el.classList.remove('held');
+      });
+      if (stickyShift) markClass('ShiftLeft', 'held');
+    }
+  }
+
+  /* ---------- 输入法模式：只观察，不接管 ----------
+   * 不 preventDefault、不 feed composer，文字完全由用户的 IME 产生；
+   * 我们只读 e.code 来点亮物理键，练习记账也走同一套 practiceTick。
+   */
+  function onObserveKeyDown(e) {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    var code = e.code;
+
+    if (code === 'ShiftLeft' || code === 'ShiftRight') {
+      markClass('ShiftLeft', 'held');
+      flash('ShiftLeft', 'flash');
+      return;
+    }
+    if (code === 'Space') {
+      var tS = practiceTick('Space', false);
+      flash('Space', tS && !tS.hit ? 'err' : 'flash');
+      if (tS && !tS.hit && tS.want) flash(tS.want.code, 'err');
+      return;
+    }
+    if (code === 'Backspace') {
+      if (mode === 'practice' && typed.length) typed.pop();
+      flash('Backspace', 'flash');
+      renderHUD();
+      return;
+    }
+    if (code === 'Enter') return;
+
+    var info = KEYMAP[code];
+    if (!info) return;
+    var shift = e.shiftKey;
+    var letter = shift ? info.shift : info.base;
+    if (!letter) return;                 // 无效 Shift 组合：不高亮、不计数
+
+    var tick = practiceTick(code, shift);
+    flash(code, tick && !tick.hit ? 'err' : 'flash');
+    if (tick && !tick.hit && tick.want) flash(tick.want.code, 'err');
+    renderHUD();
+  }
+
+  /* ---------- 虚拟键盘 ---------- */
+  function bindVirtualKeys() {
+    ui.kb.addEventListener('pointerdown', function (e) {
+      var el = e.target.closest('.key');
+      if (!el) return;
+      e.preventDefault();
+      var code = el.dataset.code;
+
+      if (code === 'ShiftLeft') {
+        stickyShift = !stickyShift;
+        if (stickyShift) markClass('ShiftLeft', 'held');
+        else keyEls.get('ShiftLeft').classList.remove('held');
+        return;
+      }
+      if (code === 'Backspace') { pressBackspace(); return; }
+      if (code === 'Space') { pressSpace(); return; }
+      var shift = stickyShift || e.shiftKey;
+      var info = KEYMAP[code];
+      if (!info) return;
+      if (shift && !info.shift) { /* 无效组合：不输入 */ return; }
+      pressKey(code, shift);
+      if (stickyShift) {
+        stickyShift = false;
+        var s = keyEls.get('ShiftLeft');
+        if (s && !s.classList.contains('flash')) s.classList.remove('held');
+      }
+    });
+  }
+
+  /* ---------- 练习库 chip：点击练、× 或长按删除 ---------- */
+  var holdTimer = null;
+  var suppressClick = false;
+
+  function bindChips() {
+    ui.chips.addEventListener('pointerdown', function (e) {
+      suppressClick = false;
+      var chip = e.target && e.target.closest ? e.target.closest('.chip') : null;
+      if (!chip) return;
+      if (e.target.closest('.chip-x')) return;            // 点 × 不启动长按
+      var idx = Number(chip.dataset.idx);
+      clearTimeout(holdTimer);
+      holdTimer = setTimeout(function () {
+        suppressClick = true;                             // 长按已删除，别再加载
+        removeChip(idx);
+      }, 600);
+    });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (ev) {
+      ui.chips.addEventListener(ev, function () { clearTimeout(holdTimer); });
+    });
+
+    ui.chips.addEventListener('click', function (e) {
+      var chip = e.target && e.target.closest ? e.target.closest('.chip') : null;
+      if (!chip) return;
+      var idx = Number(chip.dataset.idx);
+      if (e.target.closest('.chip-x')) { removeChip(idx); return; }
+      if (suppressClick) { suppressClick = false; return; }
+      if (library[idx] == null) return;
+      useChip(library[idx]);
+    });
+  }
+
+  /* ---------- 练习模式 ---------- */
+  function rebuildTarget() {
+    targetKeys = toKeys(ui.target.value || '');
+    typed = [];
+    score.correct = 0;
+    score.errors = 0;
+    renderHUD();
+    renderHighlights();
+  }
+
+  function restart() {
+    composer.clear();
+    typed = [];
+    score.correct = 0;
+    score.errors = 0;
+    stickyShift = false;
+    if (ui.obsInput && inputMode === 'ime') ui.obsInput.value = '';
+    keyEls.forEach(function (el) { el.classList.remove('held', 'flash', 'err'); });
+    if (TTS.supported) {
+      try { window.speechSynthesis.cancel(); } catch (err) {}
+      TTS.inflight = 0;
+    }
+    render();
+    renderHUD();
+  }
+
+  /* ============================================================
+   * 跟打练习库
+   *   存储：localStorage('hkt-library')，值是一个字符串数组的 JSON
+   *   真源：内存里的 library 数组；每次增删把整串重写（覆盖，非增量）
+   *   失败策略：读不出来就备份原值；写不进去就撤回改动，绝不静默
+   * ============================================================ */
+  var LIB_KEY = 'hkt-library';
+  var DEFAULT_LIB = ['안녕하세요', '값이 비싸요', '읽었습니다', '뷁', '한국어 타자 연습'];
+  var LIB_BROKEN = false;          // 原值存在但解析失败
+  var STORAGE_OK = true;
+  var volatileWarned = false;
+
+  function probeStorage() {
+    try {
+      var k = 'hkt-probe';
+      localStorage.setItem(k, '1');
+      localStorage.removeItem(k);
+      return true;
+    } catch (err) { return false; }
+  }
+
+  function cleanList(arr) {
+    return arr.filter(function (s) { return typeof s === 'string' && s.trim(); })
+              .map(function (s) { return s.trim(); });
+  }
+
+  function loadLibrary() {
+    STORAGE_OK = probeStorage();
+    var raw = null;
+    try { raw = localStorage.getItem(LIB_KEY); } catch (err) { return DEFAULT_LIB.slice(); }
+    if (!raw) return DEFAULT_LIB.slice();
+
+    try {
+      var parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return cleanList(parsed);
+      if (parsed && Array.isArray(parsed.items)) return cleanList(parsed.items);   // 兼容导出文件格式
+      throw new Error('not a list');
+    } catch (err) {
+      /* 手改写坏了：先把原值挪到另一个 key 存好，再用默认库顶上。
+         这样即使之后 saveLibrary() 覆盖了 LIB_KEY，原值也还在。 */
+      LIB_BROKEN = true;
+      try { localStorage.setItem(LIB_KEY + '.broken', raw); } catch (err2) {}
+      return DEFAULT_LIB.slice();
+    }
+  }
+
+  /* 返回 'ok' | 'quota' | 'unavailable' */
+  function saveLibrary() {
+    if (!STORAGE_OK) return 'unavailable';
+    try {
+      localStorage.setItem(LIB_KEY, JSON.stringify(library));
+      return 'ok';
+    } catch (err) {
+      return 'quota';
+    }
+  }
+
+  var library = loadLibrary();
+
+  /* 先改内存 → 再落盘；落盘失败就回滚，保证界面不撒谎 */
+  function commitLibrary(mutate) {
+    var snapshot = library.slice();
+    mutate();
+    var r = saveLibrary();
+    if (r === 'quota') {
+      library = snapshot;
+      renderChips();
+      showToast('保存失败：浏览器存储已满，改动已撤回');
+      return false;
+    }
+    if (r === 'unavailable' && !volatileWarned) {
+      volatileWarned = true;
+      showToast('当前环境不能持久保存 · 改动只在这次会话有效');
+    }
+    renderChips();
+    return true;
+  }
+
+  function renderChips() {
+    ui.chips.innerHTML = '';
+    updateLibStat();
+    if (!library.length) {
+      var empty = document.createElement('span');
+      empty.className = 'chips-empty';
+      empty.textContent = '练习库是空的 · 在「自由」打一句后点「＋ 存入练习库」，或「导入」一个 JSON';
+      ui.chips.appendChild(empty);
+      return;
+    }
+    library.forEach(function (text, idx) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'chip';
+      b.dataset.idx = idx;
+      b.title = '点击练这一句 · 长按删除';
+
+      var t = document.createElement('span');
+      t.className = 'chip-t';
+      t.textContent = text;
+
+      var x = document.createElement('span');
+      x.className = 'chip-x';
+      x.textContent = '×';
+      x.title = '从练习库删除';
+
+      b.appendChild(t);
+      b.appendChild(x);
+      ui.chips.appendChild(b);
+    });
+  }
+
+  function updateLibStat() {
+    if (!ui.libStat) return;
+    var txt = '共 ' + library.length + ' 条';
+    if (!STORAGE_OK) txt += ' · 仅本次会话';
+    if (LIB_BROKEN) txt += ' · 数据损坏已备份';
+    ui.libStat.textContent = txt;
+    ui.libStat.classList.toggle('warn', !STORAGE_OK || LIB_BROKEN);
+  }
+
+  function useChip(text) {
+    ui.target.value = text;
+    restart();
+    rebuildTarget();
+  }
+
+  function removeChip(idx) {
+    var text = library[idx];
+    if (text == null) return;
+    var ok = commitLibrary(function () { library.splice(idx, 1); });
+    if (ok) showToast('已删除「' + clip(text, 18) + '」');
+  }
+
+  function saveToLibrary() {
+    /* 输入法模式下文字在文本框里，不在 composer 里 */
+    var text = (inputMode === 'ime' ? ui.obsInput.value : composer.text()).trim();
+    if (!text) return;
+    if (text.length > 80) text = text.slice(0, 80);
+    if (library.indexOf(text) >= 0) {
+      showToast('「' + clip(text, 18) + '」已经在练习库里了');
+      return;
+    }
+    if (!commitLibrary(function () { library.unshift(text); })) return;
+    ui.chips.scrollLeft = 0;
+    showToast('已存入练习库 · 切到「跟打」就能练');
+  }
+
+  /* ---------- 导出 / 导入 / 清空 ---------- */
+  function stamp() {
+    var d = new Date();
+    var p = function (n) { return (n < 10 ? '0' : '') + n; };
+    return d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '-' +
+           p(d.getHours()) + p(d.getMinutes());
+  }
+
+  function exportText() {
+    return JSON.stringify({
+      app: 'hangul-keymap-trainer',
+      version: 1,
+      savedAt: new Date().toISOString(),
+      items: library
+    }, null, 2);
+  }
+
+  function exportLibrary() {
+    var blob = new Blob([exportText()], { type: 'application/json' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = 'hkt-library-' + stamp() + '.json';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+    showToast('已导出 ' + library.length + ' 条到 JSON 文件');
+  }
+
+  /* 文件与「控制台粘贴」共用同一条路径：合并去重，追加在末尾 */
+  function importFromText(text) {
+    var parsed;
+    try { parsed = JSON.parse(text); }
+    catch (err) { showToast('导入失败：不是合法的 JSON'); return false; }
+
+    var list = Array.isArray(parsed) ? parsed
+             : (parsed && Array.isArray(parsed.items) ? parsed.items : null);
+    if (!list) { showToast('导入失败：JSON 里没有 items 数组'); return false; }
+
+    var incoming = cleanList(list);
+    if (!incoming.length) { showToast('导入失败：文件里没有可用条目'); return false; }
+
+    var added = 0, dup = 0;
+    if (!commitLibrary(function () {
+      incoming.forEach(function (t) {
+        if (library.indexOf(t) >= 0) { dup++; return; }
+        library.push(t);
+        added++;
+      });
+    })) return false;
+
+    if (added) ui.chips.scrollLeft = 0;
+    showToast('导入完成：新增 ' + added + ' 条' + (dup ? ' · 重复 ' + dup + ' 条' : ''));
+    return true;
+  }
+
+  var clearArmed = false;
+  var clearTimer = null;
+  function clearLibrary() {
+    if (!library.length) { showToast('练习库已经是空的'); return; }
+    if (!commitLibrary(function () { library.length = 0; })) return;
+    showToast('练习库已清空');
+  }
+
+  /* 清空需要点两次，第二次在 3 秒内才生效 */
+  function onClearClick() {
+    if (!library.length) { showToast('练习库已经是空的'); return; }
+    if (!clearArmed) {
+      clearArmed = true;
+      ui.clearBtn.classList.add('confirm');
+      ui.clearBtn.textContent = '确认清空';
+      clearTimeout(clearTimer);
+      clearTimer = setTimeout(function () {
+        clearArmed = false;
+        ui.clearBtn.classList.remove('confirm');
+        ui.clearBtn.textContent = '清空';
+      }, 3000);
+      return;
+    }
+    clearTimeout(clearTimer);
+    clearArmed = false;
+    ui.clearBtn.classList.remove('confirm');
+    ui.clearBtn.textContent = '清空';
+    clearLibrary();
+  }
+
+  function clip(s, n) {
+    var chars = Array.from(s);
+    return chars.length > n ? chars.slice(0, n).join('') + '…' : s;
+  }
+
+  /* 存到 window.HKT.lib —— 控制台也能批量操作，和按钮走同一条路径 */
+  API.lib = {
+    items: function () { return library.slice(); },
+    importText: importFromText,
+    exportText: exportText,
+    exportFile: exportLibrary,
+    clear: clearLibrary,
+    storageOK: function () { return STORAGE_OK; },
+    broken: function () { return LIB_BROKEN; }
+  };
+  API.shelf = {
+    open: openShelf,
+    close: closeShelf,
+    isOpen: function () { return shelfOpen; }
+  };
+
+  /* ============================================================
+   * 练习库管理面板（在页面里改名 / 排序 / 筛选 / 批量删）
+   * ============================================================ */
+  var shelfOpen = false;
+  var shelfSel = new Set();
+  var shelfFilter = '';
+  var shelfEdit = null;        // 正在改名的原文
+  var shelfDraft = null;       // 改名输入里的草稿（失败时保留用户输入）
+
+  function visibleItems() {
+    var q = shelfFilter.trim().toLowerCase();
+    var out = [];
+    library.forEach(function (t, i) {
+      if (!q || t.toLowerCase().indexOf(q) >= 0) out.push({ text: t, idx: i });
+    });
+    return out;
+  }
+
+  function openShelf() {
+    shelfOpen = true;
+    shelfSel.clear();
+    shelfFilter = '';
+    shelfEdit = null;
+    shelfDraft = null;
+    ui.shelfFilter.value = '';
+    ui.shelf.hidden = false;
+    renderShelf();
+    var coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+    if (!coarse) { try { ui.shelfFilter.focus(); } catch (err) {} }   // 手机上别弹输入法
+  }
+
+  function closeShelf() {
+    shelfOpen = false;
+    shelfEdit = null;
+    shelfDraft = null;
+    ui.shelf.hidden = true;
+  }
+
+  function renderShelf() {
+    var items = visibleItems();
+    var filtering = !!shelfFilter.trim();
+
+    ui.shelfCount.textContent = '共 ' + library.length + ' 条' +
+      (filtering ? ' · 筛出 ' + items.length + ' 条' : '');
+    ui.shelfList.innerHTML = '';
+
+    if (!items.length) {
+      var e = document.createElement('div');
+      e.className = 'shelf-empty';
+      e.textContent = library.length ? '没有匹配的条目' : '练习库是空的';
+      ui.shelfList.appendChild(e);
+    } else {
+      items.forEach(function (it) { ui.shelfList.appendChild(makeShelfRow(it, filtering)); });
+    }
+
+    updateShelfFoot();
+  }
+
+  /* 只更新底部计数与全选文案，不重建行（勾选时不闪、不丢焦点） */
+  function updateShelfFoot() {
+    var items = visibleItems();
+    ui.shelfSel.textContent = '已选 ' + shelfSel.size + ' 条';
+    ui.shelfDel.disabled = shelfSel.size === 0;
+    var allSel = items.length > 0 && items.every(function (it) { return shelfSel.has(it.text); });
+    ui.shelfAll.textContent = allSel ? '取消全选' : '全选';
+  }
+
+  function makeShelfRow(it, filtering) {
+    var row = document.createElement('div');
+    row.className = 'srow';
+
+    var box = document.createElement('label');
+    box.className = 'sbox';
+    box.title = '勾选后可批量删除';
+    var cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.checked = shelfSel.has(it.text);
+    cb.dataset.sel = it.text;
+    box.appendChild(cb);
+    row.appendChild(box);
+
+    if (shelfEdit === it.text) {
+      var inp = document.createElement('input');
+      inp.className = 'sedit';
+      inp.type = 'text';
+      inp.spellcheck = false;
+      inp.value = shelfDraft == null ? it.text : shelfDraft;
+      inp.dataset.edit = it.text;
+      row.appendChild(inp);
+      setTimeout(function () {
+        try { inp.focus(); inp.select(); } catch (err) {}
+      }, 0);
+    } else {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'stext';
+      b.dataset.load = String(it.idx);
+      b.title = '点击就用这句开始练 · 右侧 ✎ 改名';
+      b.textContent = it.text;
+      row.appendChild(b);
+    }
+
+    var acts = document.createElement('div');
+    acts.className = 'sacts';
+    [['-1', '↑', '上移'], ['1', '↓', '下移']].forEach(function (cfg) {
+      var m = document.createElement('button');
+      m.type = 'button';
+      m.dataset.move = cfg[0];
+      m.dataset.idx = String(it.idx);
+      m.textContent = cfg[1];
+      m.title = cfg[2] + (filtering ? '（筛选中不能调顺序）' : '');
+      m.disabled = filtering || shelfEdit === it.text ||
+                   (cfg[0] === '-1' && it.idx === 0) ||
+                   (cfg[0] === '1' && it.idx === library.length - 1);
+      acts.appendChild(m);
+    });
+
+    var ed = document.createElement('button');
+    ed.type = 'button';
+    ed.dataset.edit = it.text;
+    ed.textContent = '✎';
+    ed.title = '改名';
+    acts.appendChild(ed);
+
+    row.appendChild(acts);
+    return row;
+  }
+
+  function commitRename(fromText, rawValue) {
+    var toText = String(rawValue).trim();
+    if (!toText) { showToast('名字不能为空'); return false; }
+    if (toText.length > 80) toText = toText.slice(0, 80);
+    if (toText === fromText) return true;
+    if (library.indexOf(toText) >= 0) { showToast('已经有同名条目了'); return false; }
+    var idx = library.indexOf(fromText);
+    if (idx < 0) return false;
+
+    var ok = commitLibrary(function () { library[idx] = toText; });
+    if (ok) {
+      if (shelfSel.delete(fromText)) shelfSel.add(toText);
+      showToast('已改名');
+    }
+    return ok;
+  }
+
+  function moveItem(idx, dir) {
+    var j = idx + dir;
+    if (j < 0 || j >= library.length) return;
+    commitLibrary(function () {
+      var tmp = library[idx];
+      library[idx] = library[j];
+      library[j] = tmp;
+    });
+    renderShelf();
+  }
+
+  function deleteSelected() {
+    if (!shelfSel.size) return;
+    var n = shelfSel.size;
+    if (!commitLibrary(function () {
+      library = library.filter(function (t) { return !shelfSel.has(t); });
+    })) return;
+    shelfSel.clear();
+    renderShelf();
+    showToast('已删除 ' + n + ' 条');
+  }
+
+  function bindShelf() {
+    ui.shelfBtn.addEventListener('click', openShelf);
+    ui.shelfClose.addEventListener('click', closeShelf);
+    ui.shelf.addEventListener('click', function (e) {
+      if (e.target === ui.shelf) closeShelf();     // 点遮罩关闭
+    });
+
+    ui.shelfFilter.addEventListener('input', function () {
+      shelfFilter = ui.shelfFilter.value;
+      shelfEdit = null;
+      shelfDraft = null;
+      renderShelf();
+    });
+
+    ui.shelfAll.addEventListener('click', function () {
+      var items = visibleItems();
+      var allSel = items.length > 0 && items.every(function (it) { return shelfSel.has(it.text); });
+      items.forEach(function (it) {
+        if (allSel) shelfSel.delete(it.text); else shelfSel.add(it.text);
+      });
+      renderShelf();
+    });
+
+    ui.shelfDel.addEventListener('click', deleteSelected);
+
+    ui.shelfList.addEventListener('change', function (e) {
+      var cb = e.target;
+      if (!cb || !cb.dataset || cb.dataset.sel == null) return;
+      if (cb.checked) shelfSel.add(cb.dataset.sel);
+      else shelfSel.delete(cb.dataset.sel);
+      updateShelfFoot();                       // 不重建列表，避免勾选时抖动
+    });
+
+    ui.shelfList.addEventListener('click', function (e) {
+      var t = e.target;
+      if (!t || !t.dataset) return;
+      if (t.dataset.load != null) {
+        var idx = Number(t.dataset.load);
+        if (library[idx] != null) { closeShelf(); useChip(library[idx]); }
+        return;
+      }
+      if (t.dataset.move) { moveItem(Number(t.dataset.idx), Number(t.dataset.move)); return; }
+      if (t.dataset.edit != null && !t.classList.contains('sedit')) {
+        shelfEdit = t.dataset.edit;
+        shelfDraft = null;
+        renderShelf();
+      }
+    });
+
+    ui.shelfList.addEventListener('keydown', function (e) {
+      var inp = e.target;
+      if (!inp || !inp.classList || !inp.classList.contains('sedit')) return;
+      if (e.key === 'Enter') {
+        e.preventDefault(); e.stopPropagation();
+        inp.dataset.done = '1';
+        shelfDraft = inp.value;
+        var ok = commitRename(inp.dataset.edit, inp.value);
+        shelfEdit = ok ? null : inp.dataset.edit;
+        if (ok) shelfDraft = null;
+        renderShelf();
+      } else if (e.key === 'Escape') {
+        e.preventDefault(); e.stopPropagation();
+        inp.dataset.done = '1';
+        shelfEdit = null;
+        shelfDraft = null;
+        renderShelf();
+      }
+    });
+
+    /* 点别处 = 提交改名（Esc / Enter 已经处理过的用 done 标记跳过） */
+    ui.shelfList.addEventListener('blur', function (e) {
+      var inp = e.target;
+      if (!inp || !inp.classList || !inp.classList.contains('sedit')) return;
+      if (inp.dataset.done) return;
+      inp.dataset.done = '1';
+      shelfDraft = inp.value;
+      var ok = commitRename(inp.dataset.edit, inp.value);
+      shelfEdit = ok ? null : inp.dataset.edit;
+      if (ok) shelfDraft = null;
+      renderShelf();
+    }, true);
+  }
+
+  var toastTimer = null;
+  function showToast(msg, ms) {
+    if (!ui.toast) return;
+    ui.toast.textContent = msg;
+    ui.toast.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { ui.toast.classList.remove('show'); }, ms || 1900);
+  }
+
+  function setInputMode(m, focusIt) {
+    if (m === inputMode) return;
+    var carry = inputMode === 'builtin' ? composer.text() : ui.obsInput.value;
+
+    inputMode = m;
+    document.body.dataset.input = m;
+    ui.display.hidden = m === 'ime';
+    ui.obsInput.hidden = m !== 'ime';
+    Array.prototype.forEach.call(ui.imSeg.children, function (b) {
+      b.classList.toggle('on', b.dataset.im === m);
+    });
+
+    restart();                                   // 清 composer / 文本框 / 进度
+    if (m === 'ime') {
+      ui.obsInput.value = carry;                 // 把已有的字带过去
+      if (focusIt !== false) { try { ui.obsInput.focus(); } catch (err) {} }
+    } else if (carry) {
+      composer.commitLiteral(carry);
+    }
+    try { localStorage.setItem('hkt-input', m); } catch (err) {}
+    render();
+    renderHUD();
+  }
+
+  function setMode(m) {
+    mode = m;
+    document.body.dataset.mode = m;
+    Array.prototype.forEach.call(ui.modeSeg.children, function (b) {
+      b.classList.toggle('on', b.dataset.mode === m);
+    });
+    if (m === 'practice') { restart(); rebuildTarget(); } else { render(); }
+  }
+
+  function setTheme(t) {
+    document.documentElement.dataset.theme = t;
+    try { localStorage.setItem('hkt-theme', t); } catch (err) {}
+  }
+
+  function boot() {
+    ui.kb = document.getElementById('kb');
+    ui.display = document.getElementById('display');
+    ui.feedline = document.getElementById('feedline');
+    ui.flText = document.getElementById('flText');
+    ui.saveBtn = document.getElementById('saveBtn');
+    ui.speakBtn = document.getElementById('speakBtn');
+    ui.modeSeg = document.getElementById('modeSeg');
+    ui.imSeg = document.getElementById('imSeg');
+    ui.obsInput = document.getElementById('obsInput');
+    ui.target = document.getElementById('target');
+    ui.barFill = document.getElementById('barFill');
+    ui.stat = document.getElementById('stat');
+    ui.hint = document.getElementById('hint');
+    ui.chips = document.getElementById('chips');
+    ui.toast = document.getElementById('toast');
+    ui.libStat = document.getElementById('libStat');
+    ui.clearBtn = document.getElementById('clearBtn');
+    ui.exportBtn = document.getElementById('exportBtn');
+    ui.importBtn = document.getElementById('importBtn');
+    ui.importFile = document.getElementById('importFile');
+    ui.shelf = document.getElementById('shelf');
+    ui.shelfBtn = document.getElementById('shelfBtn');
+    ui.shelfClose = document.getElementById('shelfClose');
+    ui.shelfFilter = document.getElementById('shelfFilter');
+    ui.shelfAll = document.getElementById('shelfAll');
+    ui.shelfList = document.getElementById('shelfList');
+    ui.shelfCount = document.getElementById('shelfCount');
+    ui.shelfSel = document.getElementById('shelfSel');
+    ui.shelfDel = document.getElementById('shelfDel');
+
+    buildKeyboard();
+    bindVirtualKeys();
+    renderChips();
+    bindChips();
+
+    Array.prototype.forEach.call(ui.modeSeg.children, function (b) {
+      b.addEventListener('click', function () { setMode(b.dataset.mode); });
+    });
+    Array.prototype.forEach.call(ui.imSeg.children, function (b) {
+      b.addEventListener('click', function () { setInputMode(b.dataset.im); });
+    });
+
+    /* ---- 输入法模式：只观察用户的键盘与输入 ---- */
+    ui.obsInput.addEventListener('keydown', onObserveKeyDown);
+    ui.obsInput.addEventListener('input', function () {
+      renderHighlights();
+      renderFeedline();
+    });
+    ui.obsInput.addEventListener('compositionend', function (e) {
+      if (e.data) speakAuto(e.data);          // 每个音节落定时读一次，和内置模式一致
+    });
+
+    document.getElementById('themeBtn').addEventListener('click', function () {
+      setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
+    });
+    try {
+      var saved = localStorage.getItem('hkt-theme');
+      if (saved) setTheme(saved);
+      var savedInput = localStorage.getItem('hkt-input');
+      if (savedInput === 'ime') setInputMode('ime', false);   // 记住上次选的输入方式，但别抢焦点
+    } catch (err) {}
+
+    document.getElementById('restart').addEventListener('click', function () {
+      restart();
+      rebuildTarget();
+    });
+
+    ui.saveBtn.addEventListener('click', saveToLibrary);
+
+    /* ---- 导出 / 导入 / 清空 ---- */
+    ui.exportBtn.addEventListener('click', exportLibrary);
+    ui.importBtn.addEventListener('click', function () {
+      try { ui.importFile.click(); } catch (err) { showToast('这个浏览器不支持选择文件'); }
+    });
+    ui.importFile.addEventListener('change', function () {
+      var file = ui.importFile.files && ui.importFile.files[0];
+      if (!file) return;
+      var reader = new FileReader();
+      reader.onload = function () { importFromText(String(reader.result)); };
+      reader.onerror = function () { showToast('读取文件失败'); };
+      reader.readAsText(file);
+      ui.importFile.value = '';
+    });
+    ui.clearBtn.addEventListener('click', onClearClick);
+    bindShelf();
+
+    if (LIB_BROKEN) {
+      showToast('练习库原值读不出来 · 已备份到 hkt-library.broken，当前显示默认条目', 6000);
+    }
+
+    ui.target.addEventListener('input', rebuildTarget);
+
+    /* ---- 发音 ---- */
+    TTS.voice = pickKoVoice();
+    refreshSpeechUI();
+    if (TTS.supported) {
+      window.speechSynthesis.addEventListener('voiceschanged', function () {
+        TTS.voice = pickKoVoice();
+        refreshSpeechUI();
+      });
+      window.addEventListener('pagehide', function () {
+        try { window.speechSynthesis.cancel(); } catch (err) {}
+      });
+      /* 有的浏览器 voiceschanged 迟迟不来：1 秒后再兜一次 */
+      setTimeout(function () {
+        if (!TTS.voice) { TTS.voice = pickKoVoice(); refreshSpeechUI(); }
+      }, 1000);
+    }
+    ui.speakBtn.addEventListener('click', function () {
+      TTS.auto = !TTS.auto;
+      if (!TTS.auto) {
+        try { window.speechSynthesis.cancel(); } catch (err) {}
+        TTS.inflight = 0;
+      }
+      refreshSpeechUI();
+    });
+    ui.display.addEventListener('click', function (e) {
+      var el = e.target && e.target.closest ? e.target.closest('.syl') : null;
+      if (!el) return;
+      speakOne(el.dataset.syl);
+    });
+
+    document.addEventListener('keydown', onKeyDown);
+    document.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', function () {
+      composer.flush();
+      render();
+    });
+
+    rebuildTarget();
+    render();
+    selfTest();
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', boot);
+  } else {
+    boot();
+  }
+})();
+</script>
+</body>
+</html>

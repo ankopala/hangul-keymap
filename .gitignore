@@ -1,0 +1,45 @@
+# ---- macOS 文件系统产物 ----
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+.fseventsd
+.AppleDouble
+.LSOverride
+
+# ---- 编辑器 / IDE ----
+# 这个项目没有构建步骤，编辑器配置不需要进仓库
+.vscode/
+.idea/
+.zed/
+*.sublime-project
+*.sublime-workspace
+*.swp
+*.swo
+*~
+
+# ---- 合并冲突残留 ----
+*.orig
+*.rej
+
+# ---- 练习库导出文件 ----
+# 页面「导出」按钮生成的文件名形如 hkt-library-20261209-2210.json，
+# 里面是本机练过的句子，属于个人数据，不进仓库
+hkt-library-*.json
+hkt-library.json
+
+# ---- 内部文档 ----
+# roadmap.md 是开发时的需求事实源（决策、里程碑、踩坑记录），只在本机保留，
+# 不作为仓库内容发布。
+roadmap.md
+
+# ---- 本机日志 / 临时文件 ----
+*.log
+*.tmp
+tmp/
+
+# ---- WorkBuddy 会话记忆 ----
+# .workbuddy/ 里是本地工作笔记（含本机路径），默认不公开。
+# 想跨设备同步这份记忆，把下面这行删掉。
+.workbuddy/
